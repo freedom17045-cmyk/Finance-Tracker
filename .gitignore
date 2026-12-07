@@ -1,0 +1,16 @@
+bin/
+obj/
+.vs/
+.idea/
+.DS_Store
+*.user
+*.suo
+.env
+.env.*
+transactions.json
+budgets.json
+goal.json
+*credential*.json
+*token*.json
+*.csv
+receipts/
