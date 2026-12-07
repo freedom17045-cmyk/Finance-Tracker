@@ -135,7 +135,7 @@
                 <TextBlock Text="Total spent" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center"/><TextBlock x:Name="SelectedMonthSpentText" Text="$0.00" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/><TextBlock x:Name="ToolbarChangeText" FontSize="12" VerticalAlignment="Center"/><Border Width="1" Height="20" Background="#383838" Margin="8,0"/><Button Content="Forecast" Background="Transparent" BorderThickness="0" Click="ShowIndicators_Click"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <Button FontSize="12" Background="#242424" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="10,5" VerticalAlignment="Center" ToolTip.Tip="Export CSV" Click="ExportCsv_Click"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><PathIcon Data="M 7,0 L 9,0 L 9,8 L 12,5 L 13.5,6.5 L 8,12 L 2.5,6.5 L 4,5 L 7,8 Z M 0,12 L 2,12 L 2,14 L 14,14 L 14,12 L 16,12 L 16,16 L 0,16 Z" Width="14" Height="14"/><TextBlock Text="Export" VerticalAlignment="Center"/></StackPanel></Button>
+                <Button FontSize="12" Background="#242424" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="7,0" Height="28" MinHeight="0" MinWidth="0" VerticalAlignment="Center" ToolTip.Tip="Export CSV" Click="ExportCsv_Click"><StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"><PathIcon Data="M 7,0 L 9,0 L 9,8 L 12,5 L 13.5,6.5 L 8,12 L 2.5,6.5 L 4,5 L 7,8 Z M 0,12 L 2,12 L 2,14 L 14,14 L 14,12 L 16,12 L 16,16 L 0,16 Z" Width="12" Height="12"/><TextBlock Text="Export" VerticalAlignment="Center"/></StackPanel></Button>
               </StackPanel>
             </Grid>
           </Border>
