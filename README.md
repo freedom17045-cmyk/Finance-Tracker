@@ -1,2 +1,2 @@
-# Finance-Tracker-mac-download
+# Finance Tracker
 .....
