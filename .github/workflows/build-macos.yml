@@ -1,0 +1,43 @@
+name: Build macOS installers
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish application
+        run: dotnet publish FinanceTracker.Mac.csproj -c Release -r osx-${{ matrix.arch }} --self-contained true -o "$RUNNER_TEMP/publish"
+      - name: Create installer
+        run: |
+          APP="dist/FinanceTracker.app"
+          mkdir -p "$APP/Contents/MacOS"
+          cp -R "$RUNNER_TEMP/publish/." "$APP/Contents/MacOS/"
+          chmod +x "$APP/Contents/MacOS/FinanceTracker.Mac"
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleName</key><string>FinanceTracker</string>
+          <key>CFBundleIdentifier</key><string>com.financetracker.mac</string>
+          <key>CFBundleExecutable</key><string>FinanceTracker.Mac</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>1.0.0</string>
+          <key>CFBundleShortVersionString</key><string>1.0.0</string>
+          </dict></plist>
+          PLIST
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          ln -s /Applications dist/Applications
+          hdiutil create -volname FinanceTracker -srcfolder dist -format UDZO FinanceTracker-mac-${{ matrix.arch }}.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FinanceTracker-mac-${{ matrix.arch }}
+          path: '*.dmg'
+          if-no-files-found: error
