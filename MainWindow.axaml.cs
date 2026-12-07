@@ -61,13 +61,13 @@ public partial class MainWindow : Window
             if (args.Property == TextBlock.TextProperty)
                 StatusBadge.IsVisible = !string.IsNullOrWhiteSpace(StatusText.Text);
         };
-        _uiReady = true;
         Directory.CreateDirectory(_dataDirectory);
         LoadTransactions();
         ReclassifyExistingTransactions();
         LoadBudgets();
         RefreshList();
         RefreshChatGPTConnectionUi();
+        _uiReady = true;
         ApplyResponsiveLayout();
     }
 
@@ -86,7 +86,7 @@ public partial class MainWindow : Window
     // to contract and expand without letting either side panel consume the chart area.
     private void ApplyResponsiveLayout()
     {
-        if (ShellGrid.ColumnDefinitions.Count < 3) return;
+        if (!_uiReady || ShellGrid is null || ShellGrid.ColumnDefinitions.Count < 3) return;
         double width = Bounds.Width > 0 ? Bounds.Width : 1600;
         double rail = Math.Clamp(width * 0.0337, 48, 60);
         double watchlist = Math.Clamp(width * 0.173, 220, 300);
@@ -1072,7 +1072,10 @@ Use YYYY-MM-DD or null for date; number or null for amount.
         if (changed) SaveTransactions();
     }
 
-    private void TransactionSearchBox_TextChanged(object? sender, TextChangedEventArgs e) => RefreshList();
+    private void TransactionSearchBox_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_uiReady) RefreshList();
+    }
 
     private void RefreshList()
     {
