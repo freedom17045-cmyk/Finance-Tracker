@@ -63,13 +63,13 @@ public static class AnalyticsEngine
             _ => expenses.GroupBy(t => new DateTime(t.Date!.Value.Year, t.Date!.Value.Month, 1)).OrderBy(g => g.Key).Select(g => (Period:g.Key, Amount:-g.Sum(t => t.Amount!.Value))).ToList()
         };
         if (grouped.Count < 2) return new(null, grouped, $"Add expenses from at least two different {period.ToLowerInvariant()} periods to create a prediction.");
-        if (period != "Weekly" && period != "Yearly")
+        if (grouped.Count >= 2)
         {
             var first = grouped[0].Period;
             var last = grouped[^1].Period;
             var byMonth = grouped.ToDictionary(x => x.Period, x => x.Amount);
             var calendar = new List<(DateTime Period, decimal Amount)>();
-            for (var m = first; m <= last; m = m.AddMonths(1))
+            for (var m = first; m <= last; m = period == "Weekly" ? m.AddDays(7) : period == "Yearly" ? m.AddYears(1) : m.AddMonths(1))
                 calendar.Add((m, byMonth.TryGetValue(m, out var amount) ? amount : 0m));
             grouped = calendar;
         }

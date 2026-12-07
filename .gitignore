@@ -14,3 +14,5 @@ goal.json
 *token*.json
 *.csv
 receipts/
+
+assistant-history.json*

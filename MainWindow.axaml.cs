@@ -32,7 +32,6 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, decimal> _budgets = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TextBox> _budgetInputs = new(StringComparer.OrdinalIgnoreCase);
     private bool _budgetGenerating;
-    private bool _updatingMonth;
     private bool _uiReady;
     private string _selectedMonth = DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
     private string? _selectedProductImagePath;
@@ -202,6 +201,8 @@ Inspect the product in this image. Identify the most likely exact product and se
         }
         PageTitleText.Text = page == "Budgets" ? "Auto Budget" : page;
         bool overview = page == "Dashboard";
+        TransactionSidebar.IsVisible = page != "Assistant";
+        ShellGrid.ColumnDefinitions[1].Width = new GridLength(page == "Assistant" ? 0 : 267);
         DashboardContent.IsVisible = overview;
         AlternatePageHost.IsVisible = !overview;
         if (!overview) AlternatePageHost.Content = BuildPage(page);
@@ -408,14 +409,16 @@ Inspect the product in this image. Identify the most likely exact product and se
                 return BuildTransactionsPage();
             case "Categories":
                 stack.Children.Add(Heading("Category breakdown"));
-                var totals = _transactions.GroupBy(t => t.Category).OrderByDescending(g => g.Where(x => x.Amount < 0).Sum(x => -x.Amount.GetValueOrDefault()));
-                foreach (var group in totals)
+                var expenses = _transactions.Where(t => t.Amount < 0).ToList();
+                decimal totalSpent = -expenses.Sum(t => t.Amount.GetValueOrDefault());
+                foreach (var category in SpendingCategories)
                 {
-                    decimal spent = group.Where(x => x.Amount < 0).Sum(x => -x.Amount.GetValueOrDefault());
-                    decimal income = group.Where(x => x.Amount > 0).Sum(x => x.Amount.GetValueOrDefault());
-                    stack.Children.Add(CardRow(group.Key, $"{spent:C2} spent    ·    {group.Count()} transactions    ·    {income:C2} income"));
+                    var items = expenses.Where(t => CategoryName(t) == category).ToList();
+                    decimal spent = -items.Sum(t => t.Amount.GetValueOrDefault());
+                    if (spent <= 0m) continue;
+                    stack.Children.Add(CategoryDetails(category, items, spent, totalSpent, ""));
                 }
-                if (!_transactions.Any()) stack.Children.Add(CardRow("No category data yet", ""));
+                if (totalSpent == 0m) stack.Children.Add(InsightText("No expenses recorded.", 12));
                 break;
             case "Forecast": return BuildForecastPage();
             case "Assistant": return BuildAssistantPage(true);
@@ -430,7 +433,7 @@ Inspect the product in this image. Identify the most likely exact product and se
                 {
                     decimal inc = group.Where(t => t.Amount > 0).Sum(t => t.Amount.GetValueOrDefault());
                     decimal spent = -group.Where(t => t.Amount < 0).Sum(t => t.Amount.GetValueOrDefault());
-                    var top = group.Where(t => t.Amount < 0).GroupBy(t => t.Category).OrderByDescending(g => -g.Sum(t => t.Amount.GetValueOrDefault())).FirstOrDefault();
+                    var top = group.Where(t => t.Amount < 0).GroupBy(CategoryName).OrderByDescending(g => -g.Sum(t => t.Amount.GetValueOrDefault())).FirstOrDefault();
                     stack.Children.Add(CardRow(group.Key.ToString("MMMM yyyy"), $"Income {inc:C2} · Spending {spent:C2} · Net {inc-spent:C2} · {group.Count()} transactions" + (top == null ? "" : $" · Highest category: {top.Key}")));
                 }
                 if (datedRows.Count == 0) stack.Children.Add(CardRow("No reports available", ""));
@@ -459,6 +462,35 @@ Inspect the product in this image. Identify the most likely exact product and se
         }
 
         return new ScrollViewer { Content = stack, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Background = Brush("#101010") };
+    }
+
+    private static readonly string[] SpendingCategories = { "Other", "Transportation", "Restaurants", "Groceries", "Shopping", "Bills" };
+    private static string CategoryName(Transaction t) => SpendingCategories.FirstOrDefault(c => string.Equals(c, t.Category?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Other";
+
+    private Control CategoryDetails(string category, IEnumerable<Transaction> transactions, decimal amount, decimal total, string detailLabel)
+    {
+        var items = transactions.Where(t => t.Amount < 0).OrderByDescending(t => t.Date).ToList();
+        var color = CategoryColor(category);
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 12 };
+        header.Children.Add(InsightText(category, 14, color, true));
+        var value = InsightText(Cad(amount), 14, color, true); Grid.SetColumn(value, 1); header.Children.Add(value);
+        var arrow = InsightText("▾", 14); Grid.SetColumn(arrow, 2); header.Children.Add(arrow);
+        var details = new StackPanel { Spacing = 6, IsVisible = false };
+        var button = new Button { Content = header, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brush("#242424"), Padding = new Thickness(10) };
+        button.Click += (_, _) => { details.IsVisible = !details.IsVisible; arrow.Text = details.IsVisible ? "▴" : "▾"; };
+        details.Children.Add(InsightText(string.IsNullOrEmpty(detailLabel) ? $"{items.Count} expenses" : detailLabel, 11));
+        foreach (var t in items)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("32,*,Auto"), ColumnSpacing = 10 };
+            var logo = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(5), Background = t.MerchantColor, ClipToBounds = true };
+            logo.Child = t.MerchantLogo is { } bitmap ? new Image { Source = bitmap, Stretch = Stretch.Uniform } : new TextBlock { Text = t.MerchantInitials, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 10 };
+            row.Children.Add(logo);
+            var labels = new StackPanel { Children = { InsightText(t.Description, 12, "#EDEDED"), InsightText(t.DateLabel, 10) } }; Grid.SetColumn(labels, 1); row.Children.Add(labels);
+            var cost = InsightText(t.AmountLabel, 12, "#E05259", true); Grid.SetColumn(cost, 2); row.Children.Add(cost);
+            details.Children.Add(new Border { Child = row, Padding = new Thickness(6), BorderBrush = Brush("#303030"), BorderThickness = new Thickness(0,0,0,1) });
+        }
+        var bar = new ProgressBar { Minimum = 0, Maximum = 100, Value = total > 0 ? (double)(amount / total * 100) : 0, Height = 5, Foreground = Brush(color), Background = Brush("#303030") };
+        return InsightPanel(new StackPanel { Spacing = 8, Children = { button, bar, details } }, 10);
     }
 
     private Control BuildAutoBudgetPage()
@@ -514,11 +546,10 @@ Inspect the product in this image. Identify the most likely exact product and se
         var labels = new[] { "Category", "Spent / remaining", "Usage", "Limit (CAD)" };
         for (int i = 0; i < labels.Length; i++) { var label = new TextBlock { Text = labels[i], FontSize = 12, Foreground = Brush("#A0A0A0") }; Grid.SetColumn(label, i); tableHeader.Children.Add(label); }
         categoryGrid.Children.Add(new Border { Background = Brush("#202020"), Padding = new Thickness(14,10), Child = tableHeader });
-        var categories = _transactions.Where(t => t.Amount < 0).Select(t => string.IsNullOrWhiteSpace(t.Category) ? "Other" : t.Category)
-            .Concat(_budgets.Keys).Concat(new[] { "Groceries", "Restaurants", "Transportation", "Shopping", "Bills", "Entertainment", "Other" }).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x);
+        var categories = SpendingCategories;
         foreach (var category in categories)
         {
-            decimal actual = -rows.Where(t => t.Amount < 0 && string.Equals(string.IsNullOrWhiteSpace(t.Category) ? "Other" : t.Category, category, StringComparison.OrdinalIgnoreCase)).Sum(t => t.Amount.GetValueOrDefault());
+            decimal actual = -rows.Where(t => t.Amount < 0 && string.Equals(CategoryName(t), category, StringComparison.OrdinalIgnoreCase)).Sum(t => t.Amount.GetValueOrDefault());
             var input = new TextBox { Text = _budgets.TryGetValue(category, out var limit) ? limit.ToString("0.00", CultureInfo.InvariantCulture) : "", Watermark = "CAD", Width = 94, FontSize = 13 };
             _budgetInputs[category] = input;
             var detail = new TextBlock { FontSize = 11, Foreground = Brush("#A0A0A0") };
@@ -553,7 +584,7 @@ Inspect the product in this image. Identify the most likely exact product and se
         if (!rows.Any(t => t.Amount > 0) || !rows.Any(t => t.Amount < 0)) { StatusText.Text = "Add completed-month income and expenses first."; return; }
         var months = rows.GroupBy(t => t.Date!.Value.ToString("yyyy-MM")).Select(g => new {
             month = g.Key, recordedIncome = g.Where(t => t.Amount > 0).Sum(t => t.Amount.GetValueOrDefault()),
-            expenses = g.Where(t => t.Amount < 0).GroupBy(t => string.IsNullOrWhiteSpace(t.Category) ? "Other" : t.Category).ToDictionary(c => c.Key, c => -c.Sum(t => t.Amount.GetValueOrDefault()))
+            expenses = g.Where(t => t.Amount < 0).GroupBy(CategoryName).ToDictionary(c => c.Key, c => -c.Sum(t => t.Amount.GetValueOrDefault()))
         }).ToList();
         var categories = _budgetInputs.Keys.ToArray();
         var income = months.Average(m => m.recordedIncome);
@@ -677,7 +708,7 @@ Inspect the product in this image. Identify the most likely exact product and se
                 bool similar = amounts.Max() - amounts.Min() <= Math.Max(3m, avg * 0.15m);
                 bool recent = (DateTime.Today - rows[^1].Date!.Value).TotalDays <= Math.Max(45, days * 1.8);
                 return new RecurringCandidate(rows[^1].Description, avg, similar && recent ? frequency : "", rows.Count);
-            }).Where(x => x.Frequency.Length > 0).OrderByDescending(x => x.Amount).Take(8).ToList();
+            }).Where(x => x.Frequency.Length > 0).OrderByDescending(x => x.Amount).ToList();
     }
 
     private static Control CardRow(string title, string detail, string? extra = null)
@@ -758,10 +789,6 @@ Inspect the product in this image. Identify the most likely exact product and se
         catch (Exception ex) { StatusText.Text = "Export failed: " + ex.Message; }
     }
 
-    private void ShowIndicators_Click(object? sender, RoutedEventArgs e)
-    {
-        Navigate_Click(NavForecastButton, e);
-    }
 
     private void PreviousMonth_Click(object? sender, RoutedEventArgs e) => ShiftSelectedMonth(-1);
     private void NextMonth_Click(object? sender, RoutedEventArgs e) => ShiftSelectedMonth(1);
@@ -1105,15 +1132,6 @@ Use YYYY-MM-DD or null for date; number or null for amount.
     }
 
 
-    private void ReportMonth_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        // Avalonia can raise SelectionChanged while the XAML is still being initialized.
-        // Do not access other named controls until the window constructor has completed setup.
-        if (!_uiReady || _updatingMonth || sender is not ComboBox combo ||
-            combo.SelectedItem is not ComboBoxItem item || item.Tag is not string key) return;
-        _selectedMonth = key;
-        RefreshDashboard();
-    }
 
     private void RefreshDashboard()
     {
@@ -1126,65 +1144,44 @@ Use YYYY-MM-DD or null for date; number or null for amount.
         if (months.Count > 0 && !months.Contains(_selectedMonth))
             _selectedMonth = months[0];
 
-        _updatingMonth = true;
-        ReportMonthCombo.Items.Clear();
-        foreach (var key in months.DefaultIfEmpty(_selectedMonth).Distinct())
-        {
-            if (!DateTime.TryParseExact(key + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)) continue;
-            ReportMonthCombo.Items.Add(new ComboBoxItem { Content = dt.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("en-CA")), Tag = key });
-        }
-        ReportMonthCombo.SelectedItem = ReportMonthCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, _selectedMonth));
-        _updatingMonth = false;
 
         if (months.Count == 0)
         {
             HeaderIncomeText.Text = "$0.00"; HeaderExpensesText.Text = "$0.00";
+            HeaderIncomeText.Foreground = Brush("#FFFFFF");
+            HeaderExpensesText.Foreground = Brush("#FFFFFF");
             HeaderNetText.Text = "$0.00"; HeaderSavingsRateText.Text = "—";
-            HeaderIncomeChangeText.Text = "— vs previous month";
-            HeaderExpensesChangeText.Text = "— vs previous month";
             ToolbarChangeText.Text = "";
-            HeaderNetChangeText.Text = "— vs previous month";
-            HeaderSavingsRateChangeText.Text = "— vs previous month";
             SelectedMonthSpentText.Text = "$0.00";
             SelectedMonthText.Text = "No transaction month";
             ChartEmptyText.IsVisible = true;
             SpendingChartCanvas.Children.Clear();
-            CategoryRowsPanel.Children.Clear();
-            CategoryRowsPanel.Children.Add(new TextBlock { Text = "No expenses recorded yet.", Foreground = Brush("#A0A0A0"), FontSize = 12, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center });
+            DrawCategoryScreener();
             return;
         }
 
         var dash = AnalyticsEngine.GetDashboard(_transactions, _selectedMonth);
         HeaderIncomeText.Text = dash.Income.ToString("C2", CultureInfo.GetCultureInfo("en-CA"));
         HeaderExpensesText.Text = dash.Expenses.ToString("C2", CultureInfo.GetCultureInfo("en-CA"));
+        HeaderIncomeText.Foreground = Brush(dash.Income > 0m ? "#22C55E" : "#FFFFFF");
+        HeaderExpensesText.Foreground = Brush(dash.Expenses > 0m ? "#F05259" : "#FFFFFF");
         HeaderNetText.Text = dash.Net.ToString("C2", CultureInfo.GetCultureInfo("en-CA"));
-        HeaderSavingsRateText.Text = dash.Income >= 1m ? dash.SavingsRate.ToString("P1", CultureInfo.GetCultureInfo("en-CA")) : "—";
+        HeaderSavingsRateText.Text = dash.Income > 0m ? dash.SavingsRate.ToString("P1", CultureInfo.GetCultureInfo("en-CA")) : "—";
 
-        // Comparison captions under the four summary metrics, matching the Windows reference.
+        // Retain the spending comparison in the chart toolbar.
         var selectedMonthDate = DateTime.ParseExact(_selectedMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var previousKey = selectedMonthDate.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);
         var previousRows = dated.Where(t => t.Date!.Value.ToString("yyyy-MM", CultureInfo.InvariantCulture) == previousKey).ToList();
-        decimal previousIncome = previousRows.Where(t => t.Amount > 0).Sum(t => t.Amount.GetValueOrDefault());
         decimal previousExpenses = -previousRows.Where(t => t.Amount < 0).Sum(t => t.Amount.GetValueOrDefault());
-        decimal previousNet = previousIncome - previousExpenses;
-        decimal previousRate = previousIncome >= 1m ? previousNet / previousIncome : 0m;
         static string CompareCaption(decimal current, decimal previous)
         {
             if (previous == 0m) return current == 0m ? "0.0% vs previous month" : "New vs previous month";
             decimal change = (current - previous) / Math.Abs(previous) * 100m;
             return $"{(change >= 0 ? "+" : "")}{change:0.0}% vs previous month";
         }
-        HeaderIncomeChangeText.Text = CompareCaption(dash.Income, previousIncome);
-        HeaderExpensesChangeText.Text = CompareCaption(dash.Expenses, previousExpenses);
-        ToolbarChangeText.Text = HeaderExpensesChangeText.Text;
+        ToolbarChangeText.Text = CompareCaption(dash.Expenses, previousExpenses);
         ToolbarChangeText.Foreground = Brush(dash.Expenses <= previousExpenses ? "#22C55E" : "#E05260");
-        HeaderNetChangeText.Text = CompareCaption(dash.Net, previousNet);
-        HeaderSavingsRateChangeText.Text = dash.Income >= 1m && previousIncome >= 1m
-            ? CompareCaption(dash.SavingsRate, previousRate) : "— vs previous month";
-        HeaderIncomeChangeText.Foreground = Brush(dash.Income >= previousIncome ? "#22C55E" : "#E05260");
-        HeaderExpensesChangeText.Foreground = Brush(dash.Expenses <= previousExpenses ? "#22C55E" : "#E05260");
-        HeaderNetChangeText.Foreground = Brush(dash.Net >= previousNet ? "#22C55E" : "#E05260");
-        HeaderSavingsRateChangeText.Foreground = Brush(dash.SavingsRate >= previousRate ? "#22C55E" : "#E05260");
+
         var selectedDate = DateTime.ParseExact(_selectedMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
         SelectedMonthText.Text = selectedDate.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("en-CA"));
         SelectedMonthSpentText.Text = dash.Expenses.ToString("C2", CultureInfo.GetCultureInfo("en-CA"));
@@ -1358,19 +1355,17 @@ Use YYYY-MM-DD or null for date; number or null for amount.
     private void DrawCategoryScreener()
     {
         CategoryRowsPanel.Children.Clear();
-        var categories = AnalyticsEngine.Categories(_transactions, _selectedMonth).Where(c => c.Spent > 0).ToList();
-        var selectedDate = DateTime.ParseExact(_selectedMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        string previousMonth = selectedDate.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        var previousByCategory = AnalyticsEngine.Categories(_transactions, previousMonth)
-            .ToDictionary(c => c.Category, c => c.Spent, StringComparer.OrdinalIgnoreCase);
+        var selectedDate = DateTime.TryParseExact(_selectedMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var currentRows = _transactions.Where(t => t.Amount < 0 && t.Date >= selectedDate && t.Date < selectedDate.AddMonths(1)).ToList();
+        var previousRows = _transactions.Where(t => t.Amount < 0 && t.Date >= selectedDate.AddMonths(-1) && t.Date < selectedDate).ToList();
+        var categories = SpendingCategories.Select(name => {
+            var items = currentRows.Where(t => CategoryName(t) == name).ToList();
+            return new AnalyticsEngine.CategoryTotal(name, -items.Sum(t => t.Amount.GetValueOrDefault()), 0m, items.Count);
+        }).ToList();
+        var previousByCategory = SpendingCategories.ToDictionary(name => name, name => -previousRows.Where(t => CategoryName(t) == name).Sum(t => t.Amount.GetValueOrDefault()));
         decimal total = categories.Sum(c => c.Spent);
-        if (categories.Count == 0)
-        {
-            CategoryRowsPanel.Children.Add(new TextBlock { Text = "No expenses recorded for this month yet.", Foreground = Brush("#A0A0A0"), FontSize = 12, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Margin = new Thickness(0, 28, 0, 0) });
-            return;
-        }
 
-        foreach (var category in categories)
+        foreach (var category in categories.Where(c => c.Spent > 0m))
         {
             decimal share = total > 0 ? category.Spent / total : 0;
             decimal previousSpent = previousByCategory.TryGetValue(category.Category, out var previous) ? previous : 0m;
@@ -1406,11 +1401,12 @@ Use YYYY-MM-DD or null for date; number or null for amount.
 
             var sharePanel = new StackPanel { Spacing = 3, Margin = new Thickness(26, 2, 0, 2) };
             sharePanel.Children.Add(new TextBlock { Text = share.ToString("P1", CultureInfo.GetCultureInfo("en-CA")), FontSize = 10, Foreground = Brush("#B8B8BE") });
-            var track = new Border { Height = 4, Background = Brush("#303030"), CornerRadius = new CornerRadius(2), Child = new Border { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Width = Math.Max(2, 110 * (double)share), Background = Brush(categoryColor), CornerRadius = new CornerRadius(2) } };
+            var track = new Border { Height = 4, Background = Brush("#303030"), CornerRadius = new CornerRadius(2), Child = new Border { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Width = 110 * (double)share, Background = Brush(categoryColor), CornerRadius = new CornerRadius(2) } };
             sharePanel.Children.Add(track);
             Grid.SetColumn(sharePanel, 5); grid.Children.Add(sharePanel);
             CategoryRowsPanel.Children.Add(grid);
         }
+        if (total == 0m) CategoryRowsPanel.Children.Add(InsightText("No expenses recorded for this month.", 12));
     }
 
     private static void AddCell(Grid grid, string value, int column)

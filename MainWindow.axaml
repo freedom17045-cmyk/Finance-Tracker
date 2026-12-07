@@ -43,7 +43,7 @@
             <Grid ColumnDefinitions="3,*"><Border x:Name="MarkerBudgets" Width="3" Height="22" CornerRadius="0,3,3,0" Background="#22C55E" VerticalAlignment="Center" IsVisible="False"/><Border Grid.Column="1" Width="40" Height="40" CornerRadius="9" Background="Transparent"><Path Width="18" Height="18" Fill="#A0A0A0" Stretch="Uniform" Data="M4,6 H18 V9 H20 V19 H4 Z M6,8 V17 H18 V11 H14 V14 H12 V8 Z"/></Border></Grid>
           </Button>
           <Button x:Name="NavForecastButton" Tag="Forecast" Click="Navigate_Click" HorizontalAlignment="Stretch" Height="44" Padding="0" Background="Transparent" BorderThickness="0" ToolTip.Tip="Forecast"><Grid ColumnDefinitions="3,*"><Border x:Name="MarkerForecast" Width="3" Height="22" Background="#22C55E" VerticalAlignment="Center" IsVisible="False"/><Border Grid.Column="1" Width="40" Height="40" CornerRadius="9" Background="Transparent"><Path Width="18" Height="18" Fill="#A0A0A0" Stretch="Uniform" Data="M3,19 L9,12 L13,15 L21,5 L21,9 L13,19 L9,16 L3,23 Z"/></Border></Grid></Button>
-          <Button x:Name="NavAssistantButton" Tag="Assistant" Click="Navigate_Click" HorizontalAlignment="Stretch" Height="44" Padding="0" Background="Transparent" BorderThickness="0" ToolTip.Tip="Assistant"><Grid ColumnDefinitions="3,*"><Border x:Name="MarkerAssistant" Width="3" Height="22" Background="#22C55E" VerticalAlignment="Center" IsVisible="False"/><Border Grid.Column="1" Width="40" Height="40" CornerRadius="9" Background="Transparent"><Path Width="18" Height="18" Fill="#A0A0A0" Stretch="Uniform" Data="M3,3 H21 V17 H10 L5,22 V17 H3 Z"/></Border></Grid></Button>
+          <Button x:Name="NavAssistantButton" Tag="Assistant" Click="Navigate_Click" HorizontalAlignment="Stretch" Height="44" Padding="0" Background="Transparent" BorderThickness="0" ToolTip.Tip="Assistant"><Grid ColumnDefinitions="3,*"><Border x:Name="MarkerAssistant" Width="3" Height="22" Background="#A0A0A0" VerticalAlignment="Center" IsVisible="False"/><Border Grid.Column="1" Width="40" Height="40" CornerRadius="9" Background="Transparent"><Path Width="18" Height="18" Fill="#A0A0A0" Stretch="Uniform" Data="M3,3 H21 V17 H10 L5,22 V17 H3 Z"/></Border></Grid></Button>
           <Button x:Name="NavReportsButton" Tag="Reports" Click="Navigate_Click" HorizontalAlignment="Stretch" Height="44" Padding="0" Background="Transparent" BorderThickness="0" ToolTip.Tip="Reports">
             <Grid ColumnDefinitions="3,*"><Border x:Name="MarkerReports" Width="3" Height="22" CornerRadius="0,3,3,0" Background="#22C55E" VerticalAlignment="Center" IsVisible="False"/><Border Grid.Column="1" Width="40" Height="40" CornerRadius="9" Background="Transparent"><Path Width="18" Height="18" Fill="#A0A0A0" Stretch="Uniform" Data="M6,2 H14 L19,7 V22 H6 Z M8,4 V20 H17 V8 H13 V4 Z M9.5,12 H15.5 V13.5 H9.5 Z M9.5,15.5 H15.5 V17 H9.5 Z"/></Border></Grid>
           </Button>
@@ -58,7 +58,7 @@
     </Border>
 
     <!-- WATCHLIST / TRANSACTIONS COLUMN -->
-    <Border Grid.Column="1" Background="#191919" BorderBrush="#383838" BorderThickness="0,0,1,0">
+    <Border x:Name="TransactionSidebar" Grid.Column="1" Background="#191919" BorderBrush="#383838" BorderThickness="0,0,1,0" ClipToBounds="True">
       <Grid RowDefinitions="68,Auto,*">
         <Border BorderBrush="#383838" BorderThickness="0,0,0,1" Padding="20,0">
           <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
@@ -103,24 +103,18 @@
     <!-- MAIN AREA -->
     <Grid Grid.Column="2" RowDefinitions="68,*" ClipToBounds="True">
       <Border BorderBrush="#383838" BorderThickness="0,0,0,1" Padding="22,0,18,0">
-        <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
           <StackPanel VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="9">
               <TextBlock x:Name="PageTitleText" Text="Dashboard" FontSize="26" FontWeight="Bold"/>
             </StackPanel>
           </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="24" VerticalAlignment="Center" Margin="0,0,18,0">
-            <StackPanel><TextBlock Text="Income" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderIncomeText" Text="$0.00" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderIncomeChangeText" Text="— vs previous month" FontSize="9" Foreground="#A0A0A0" HorizontalAlignment="Right"/></StackPanel>
-            <StackPanel><TextBlock Text="Expenses" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderExpensesText" Text="$0.00" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderExpensesChangeText" Text="— vs previous month" FontSize="9" Foreground="#A0A0A0" HorizontalAlignment="Right"/></StackPanel>
-            <StackPanel><TextBlock Text="Net savings" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderNetText" Text="$0.00" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderNetChangeText" Text="— vs previous month" FontSize="9" Foreground="#A0A0A0" HorizontalAlignment="Right"/></StackPanel>
-            <StackPanel><TextBlock Text="Savings rate" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderSavingsRateText" Text="—" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderSavingsRateChangeText" Text="— vs previous month" FontSize="9" Foreground="#A0A0A0" HorizontalAlignment="Right"/></StackPanel>
-          </StackPanel>
-          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
-            <TextBlock Text="Report month" FontSize="11" Foreground="#A0A0A0"/>
-            <ComboBox x:Name="ReportMonthCombo" SelectedIndex="0" SelectionChanged="ReportMonth_SelectionChanged" MinWidth="125" Background="#303030" BorderBrush="#383838">
-              
-            </ComboBox>
-          </StackPanel>
+          <Grid Grid.Column="1" ColumnDefinitions="*,*,*,*" VerticalAlignment="Center" Margin="12,0,16,0" ColumnSpacing="12">
+            <StackPanel Grid.Column="0" Spacing="4"><TextBlock Text="Income" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderIncomeText" Text="$0.00" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="Expenses" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderExpensesText" Text="$0.00" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
+            <StackPanel Grid.Column="2" Spacing="4"><TextBlock Text="Net savings" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderNetText" Text="$0.00" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
+            <StackPanel Grid.Column="3" Spacing="4"><TextBlock Text="Savings rate" FontSize="12" Foreground="#A0A0A0" HorizontalAlignment="Right"/><TextBlock x:Name="HeaderSavingsRateText" Text="—" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
+          </Grid>
         </Grid>
       </Border>
 
@@ -132,7 +126,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Background="Transparent" BorderThickness="0" Content="‹" Click="PreviousMonth_Click" Padding="8,1" FontSize="18"/><TextBlock x:Name="SelectedMonthText" Text="December 2026" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="118" TextAlignment="Center"/><Button Background="Transparent" BorderThickness="0" Content="›" Click="NextMonth_Click" Padding="8,1" FontSize="18"/>
                 <Border Width="1" Height="20" Background="#383838" Margin="8,0"/>
-                <TextBlock Text="Total spent" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center"/><TextBlock x:Name="SelectedMonthSpentText" Text="$0.00" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/><TextBlock x:Name="ToolbarChangeText" FontSize="12" VerticalAlignment="Center"/><Border Width="1" Height="20" Background="#383838" Margin="8,0"/><Button Content="Forecast" Background="Transparent" BorderThickness="0" Click="ShowIndicators_Click"/>
+                <TextBlock Text="Total spent" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center"/><TextBlock x:Name="SelectedMonthSpentText" Text="$0.00" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/><TextBlock x:Name="ToolbarChangeText" FontSize="12" VerticalAlignment="Center"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                 <Button FontSize="12" Background="#242424" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="7,0" Height="28" MinHeight="0" MinWidth="0" VerticalAlignment="Center" ToolTip.Tip="Export CSV" Click="ExportCsv_Click"><StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"><PathIcon Data="M 7,0 L 9,0 L 9,8 L 12,5 L 13.5,6.5 L 8,12 L 2.5,6.5 L 4,5 L 7,8 Z M 0,12 L 2,12 L 2,14 L 14,14 L 14,12 L 16,12 L 16,16 L 0,16 Z" Width="12" Height="12"/><TextBlock Text="Export" VerticalAlignment="Center"/></StackPanel></Button>
